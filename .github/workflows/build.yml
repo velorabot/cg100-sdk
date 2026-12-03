@@ -1,0 +1,47 @@
+name: Build Blocks
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git curl cmake pkg-config xz-utils m4 flex bison \
+            texinfo zlib1g-dev libpng-dev libusb-1.0-0-dev libncurses-dev python3 python3-pil
+
+      - name: Restore cached toolchain
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: ~/cgdoom-cg100/toolchain
+          key: cg100-toolchain-v1
+
+      - name: Build toolchain (first run only)
+        if: steps.tc.outputs.cache-hit != 'true'
+        env:
+          CGDOOM_BUILD_JOBS: 4
+        run: |
+          git clone https://github.com/cheparukhin/cgdoom-cg100 ~/cgdoom-cg100
+          mkdir -p ~/cgdoom-cg100/ref
+          cd ~/cgdoom-cg100/ref
+          git clone https://git.planet-casio.com/Lephenixnoir/fxsdk
+          git clone https://git.planet-casio.com/Vhex-Kernel-Core/fxlibc
+          git clone https://git.planet-casio.com/Lephenixnoir/OpenLibm
+          cd ~/cgdoom-cg100
+          tools/build-toolchain.sh
+
+      - name: Build Blocks
+        run: ./build.sh blocks
+
+      - name: Keep the .g3a
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blocks-g3a
+          path: blocks/Blocks.g3a
